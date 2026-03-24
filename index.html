@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>전국 교사 식물탐사 올림피아드 | 식물 식별</title>
+    <style>
+        :root {
+            --bg: #eef6ef;
+            --card: #ffffff;
+            --text: #0f1a12;
+            --muted: #5a6b60;
+            --primary: #1f7a3f;
+            --primary-dark: #155b2f;
+            --accent: #f59e0b;
+            --danger: #e11d48;
+            --border: #d9e5dc;
+            --shadow: 0 10px 30px rgba(15, 26, 18, 0.12);
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        .app {
+            max-width: 540px;
+            margin: 0 auto;
+            padding: 24px 20px 40px;
+        }
+
+        header {
+            text-align: left;
+            margin-bottom: 18px;
+        }
+        .title {
+            font-size: 22px;
+            font-weight: 700;
+            margin: 0 0 6px;
+        }
+        .subtitle {
+            margin: 0;
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 18px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            padding: 16px;
+            margin-top: 14px;
+        }
+
+        .capture-area {
+            display: grid;
+            gap: 12px;
+        }
+
+        .primary-button {
+            width: 100%;
+            padding: 14px 16px;
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+            background: var(--primary);
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.2s ease;
+        }
+        .primary-button:disabled {
+            background: #9bb9a5;
+            cursor: not-allowed;
+        }
+        .primary-button:hover:not(:disabled) { background: var(--primary-dark); }
+
+        .preview {
+            width: 100%;
+            border-radius: 16px;
+            display: none;
+            object-fit: cover;
+            border: 1px solid var(--border);
+        }
+
+        .status {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            color: var(--muted);
+            font-size: 14px;
+        }
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 3px solid #d4e3d7;
+            border-top-color: var(--primary);
+            animation: spin 0.9s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .result-title {
+            font-size: 16px;
+            font-weight: 700;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: #fff7ed;
+            color: #b45309;
+            font-size: 12px;
+            font-weight: 700;
+            border: 1px solid #fed7aa;
+        }
+        .badge.danger {
+            background: #fff1f2;
+            color: var(--danger);
+            border-color: #fecdd3;
+        }
+        .badge.saved {
+            background: #ecfdf3;
+            color: #166534;
+            border-color: #bbf7d0;
+        }
+
+        .field {
+            padding: 12px 0;
+            border-top: 1px solid var(--border);
+        }
+        .field:first-of-type { border-top: none; padding-top: 0; }
+        .label {
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+        .value {
+            font-size: 15px;
+            font-weight: 600;
+        }
+        .features {
+            padding-left: 18px;
+            margin: 6px 0 0;
+        }
+        .features li {
+            margin-bottom: 6px;
+            font-size: 14px;
+            color: #1f2c24;
+        }
+        .confidence-wrap {
+            display: grid;
+            gap: 8px;
+        }
+        .confidence-bar {
+            width: 100%;
+            height: 10px;
+            border-radius: 999px;
+            background: #eef2ef;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+        .confidence-fill {
+            height: 100%;
+            width: 0%;
+            background: #16a34a;
+            transition: width 0.3s ease;
+        }
+        .confidence-label {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 8px;
+            border-radius: 999px;
+            display: inline-flex;
+            width: fit-content;
+        }
+        .confidence-safe { background: #dcfce7; color: #166534; }
+        .confidence-warn { background: #fef9c3; color: #92400e; }
+        .confidence-risk { background: #fee2e2; color: #991b1b; }
+
+        .similar-alert {
+            display: none;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: #fff7ed;
+            color: #9a3412;
+            border: 1px solid #fed7aa;
+            font-size: 13px;
+        }
+
+        .result-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .secondary-button {
+            flex: 1;
+            padding: 12px 14px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--primary);
+            background: #f3fbf5;
+            border: 1px solid #cfe6d6;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+        .secondary-button:disabled {
+            color: #8aa095;
+            cursor: not-allowed;
+            background: #f1f5f2;
+        }
+
+        .alert {
+            display: none;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: #fff1f2;
+            color: #9f1239;
+            font-size: 14px;
+            border: 1px solid #fecdd3;
+            margin-top: 12px;
+        }
+
+        .raw {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            background: #f8faf9;
+            border: 1px dashed var(--border);
+            font-size: 12px;
+            color: var(--muted);
+            white-space: pre-wrap;
+        }
+
+        .saved-list {
+            display: grid;
+            gap: 12px;
+            margin-top: 10px;
+        }
+        .saved-item {
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px;
+            background: #fff;
+            display: grid;
+            gap: 8px;
+        }
+        .saved-top {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .thumb {
+            width: 58px;
+            height: 58px;
+            border-radius: 10px;
+            object-fit: cover;
+            border: 1px solid var(--border);
+            background: #f4f6f5;
+        }
+        .saved-name {
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .saved-meta {
+            font-size: 12px;
+            color: var(--muted);
+        }
+        .saved-features {
+            margin: 0;
+            padding-left: 18px;
+            font-size: 13px;
+            color: #1f2c24;
+        }
+        .saved-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+        }
+        .danger-button {
+            padding: 8px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #b91c1c;
+            background: #fff1f2;
+            border: 1px solid #fecdd3;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .empty {
+            font-size: 13px;
+            color: var(--muted);
+            text-align: center;
+            padding: 12px 0 4px;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header>
+            <h1 class="title">🌿 식물 탐사 AI 분석기</h1>
+            <p class="subtitle">야외에서도 빠르게 식별하고, 가산점 대상 여부를 바로 확인하세요.</p>
+        </header>
+
+        <section class="card capture-area">
+            <input type="file" id="imageInput" accept="image/*" capture="environment" style="display:none">
+            <button class="primary-button" id="captureButton">
+                📸 식물 촬영/선택
+            </button>
+            <img id="preview" class="preview" src="" alt="식물 미리보기">
+            <div id="status" class="status">
+                <div class="spinner" aria-hidden="true"></div>
+                <span id="statusText">AI가 분석 중입니다. 잠시만 기다려 주세요.</span>
+            </div>
+        </section>
+
+        <section id="resultCard" class="card" style="display:none;">
+            <div class="result-header">
+                <div class="result-title">식별 결과</div>
+                <div id="bonusBadge" class="badge" style="display:none;">⭐ 가산점 대상</div>
+            </div>
+            <div class="field">
+                <div class="label">식물명(학명)</div>
+                <div id="plantName" class="value">-</div>
+            </div>
+            <div class="field">
+                <div class="label">가산점 여부(특산/멸종위기/특정종)</div>
+                <div id="bonusInfo" class="value">-</div>
+            </div>
+            <div class="field">
+                <div class="label">확신도</div>
+                <div class="confidence-wrap">
+                    <div id="confidenceLabel" class="confidence-label confidence-safe">-</div>
+                    <div class="confidence-bar">
+                        <div id="confidenceFill" class="confidence-fill"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="field">
+                <div class="label">주요 특징</div>
+                <ul id="featuresList" class="features"></ul>
+            </div>
+            <div id="similarAlert" class="similar-alert"></div>
+            <div class="result-actions">
+                <button id="saveButton" class="secondary-button" disabled>💾 결과 저장하기</button>
+            </div>
+            <div id="rawText" class="raw" style="display:none;"></div>
+        </section>
+
+        <div id="alert" class="alert"></div>
+
+        <section class="card">
+            <div class="result-header">
+                <div class="result-title">저장된 결과</div>
+                <div class="badge saved">로컬 저장</div>
+            </div>
+            <div class="saved-actions">
+                <div class="saved-meta">사진은 기기에만 저장됩니다.</div>
+                <div style="display:flex; gap:8px;">
+                    <button id="reanalyzeButton" class="secondary-button" style="padding:8px 10px; font-size:12px;">미분석 항목 모두 분석하기</button>
+                    <button id="clearAllButton" class="danger-button">전체 삭제</button>
+                </div>
+            </div>
+            <div id="savedList" class="saved-list"></div>
+            <div id="emptyState" class="empty">아직 저장된 결과가 없습니다.</div>
+        </section>
+
+        <footer>AI 분석 결과는 참고용이며, 현장 판정이 우선입니다.</footer>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+</body>
+</html>
