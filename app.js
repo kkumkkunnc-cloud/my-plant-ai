@@ -20,7 +20,7 @@ const clearAllButton = document.getElementById('clearAllButton');
 const reanalyzeButton = document.getElementById('reanalyzeButton');
 
 const GEMINI_API_KEY = "AIzaSyB_vSa_6m_GV5m-Ekpk6NaJ53eUlXMqCuU";
-const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
+const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent";
 
 const DB_NAME = "plant-olympiad-db";
 const STORE_NAME = "results";
