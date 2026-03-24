@@ -19,6 +19,9 @@ const emptyState = document.getElementById('emptyState');
 const clearAllButton = document.getElementById('clearAllButton');
 const reanalyzeButton = document.getElementById('reanalyzeButton');
 
+const GEMINI_API_KEY = "AIzaSyB_vSa_6m_GV5m-Ekpk6NaJ53eUlXMqCuU";
+const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
+
 const DB_NAME = "plant-olympiad-db";
 const STORE_NAME = "results";
 const DB_VERSION = 1;
@@ -51,13 +54,10 @@ imageInput.addEventListener('change', async (e) => {
 
         setStatus("AI 분석 중...");
         const base64Data = await blobToBase64(compressed.blob);
-        const response = await fetchWithRetry("/api/analyze", {
+        const response = await fetchWithRetry(`${GEMINI_ENDPOINT}?key=${GEMINI_API_KEY}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                image: base64Data,
-                mimeType: compressed.mimeType
-            })
+            body: JSON.stringify(buildGeminiPayload(base64Data, compressed.mimeType))
         }, 1);
 
         if (!response.ok) {
@@ -67,7 +67,7 @@ imageInput.addEventListener('change', async (e) => {
         }
 
         const data = await response.json();
-        const text = data?.text || "";
+        const text = extractGeminiText(data);
         setStatus("결과 대조 중...");
         renderResult(parseAiResponse(text), text);
     } catch (error) {
@@ -425,13 +425,10 @@ reanalyzeButton.addEventListener('click', async () => {
         for (const item of pendingItems) {
             if (!item.pending) continue;
             const base64Data = await blobToBase64(item.imageBlob);
-            const response = await fetchWithRetry("/api/analyze", {
+            const response = await fetchWithRetry(`${GEMINI_ENDPOINT}?key=${GEMINI_API_KEY}`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    image: base64Data,
-                    mimeType: "image/jpeg"
-                })
+                body: JSON.stringify(buildGeminiPayload(base64Data, "image/jpeg"))
             }, 1);
 
             if (!response.ok) {
@@ -439,7 +436,7 @@ reanalyzeButton.addEventListener('click', async () => {
             }
 
             const data = await response.json();
-            const text = data?.text || "";
+            const text = extractGeminiText(data);
             const parsed = parseAiResponse(text);
             if (!parsed) continue;
 
@@ -508,6 +505,31 @@ async function blobToBase64(blob) {
         reader.onloadend = () => resolve(reader.result.split(',')[1]);
         reader.readAsDataURL(blob);
     });
+}
+
+function buildGeminiPayload(base64Data, mimeType) {
+    return {
+        contents: [
+            {
+                role: "user",
+                parts: [
+                    {
+                        text: "이 식물의 이름(plant_name), 학명(scientific_name), 특징(features) 5가지, 가산점 여부(bonus: true/false), 가산점 사유(bonus_reason), 확신도(confidence: 0-100)를 JSON 형식으로만 응답해줘"
+                    },
+                    {
+                        inlineData: {
+                            mimeType,
+                            data: base64Data
+                        }
+                    }
+                ]
+            }
+        ]
+    };
+}
+
+function extractGeminiText(data) {
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 }
 
 async function fetchWithRetry(url, options, retries) {
